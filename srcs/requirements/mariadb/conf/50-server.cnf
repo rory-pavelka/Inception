@@ -1,0 +1,12 @@
+[mysqld]
+user            = mysql                     # run as regular user, not root
+pid-file        = /run/mysqld/mysqld.pid    # write your PID there
+socket          = /run/mysqld/mysqld.sock   # socket to communicate fast
+basedir         = /usr                      # where installed packages are
+datadir         = /var/lib/mysql            # where DB files are
+tmpdir          = /tmp                      # temporary directory for large operations
+bind-address    = 0.0.0.0                   # listen to all network interfaces
+port            = __DB_PORT__               # port to listen on
+
+[client]
+socket          = /run/mysqld/mysqld.sock   # tells clients where to find the socket

@@ -1,0 +1,172 @@
+name: inception
+
+services:
+
+  # mariadb service
+  mariadb:
+
+    # where to find the Dockerfile
+    build:
+      context: ./requirements/mariadb
+
+      # what args to send to the Dockerfile
+      args:
+        DB_PORT: ${DB_PORT}
+
+    # how to name the image
+    image: mariadb:inception
+
+    # how to name the container
+    container_name: mariadb
+
+    # load this as environment variables
+    env_file: .env
+
+    # what secrets will this container use
+    secrets:
+      - db_root_password
+      - db_password
+
+    # attach mariadb volume (created further down) to /var/lib/mysql of the container
+    # this is where database files of mariadb are stored
+    volumes:
+      - mariadb:/var/lib/mysql
+
+    # over what network is this container accessible
+    networks:
+      - inception
+
+    # if the container stops (crashes), it gets restarted unless someone stopped it
+    restart: unless-stopped
+
+  # wordpress service
+  wordpress:
+
+    # where to find the Dockerfile
+    build:
+      context: ./requirements/wordpress
+
+      # what args to send to the Dockerfile
+      args:
+        PHP_FPM_PORT: ${PHP_FPM_PORT}
+
+    # how to name the image
+    image: wordpress:inception
+
+    # how to name the container
+    container_name: wordpress
+
+    # load this as environment variables
+    env_file: .env
+
+    # what secrets will this container use
+    # (not only both WP passwords, but also DB regular password)
+    secrets:
+      - db_password
+      - wp_admin_password
+      - wp_user_password
+
+    # attach wordpress volume (created further down) to /var/www/html of the container
+    # this is where PHP files of wordpress are stored
+    volumes:
+      - wordpress:/var/www/html
+
+    # over what network is this container accessible
+    networks:
+      - inception
+
+    # what needs to start before this one does
+    # (it's not guaranteed to finish, so it tries to connect multiple times in entrypoint and eventually restarts)
+    depends_on:
+      - mariadb
+
+    # if the container stops (crashes), it gets restarted unless someone stopped it
+    restart: unless-stopped
+
+  # nginx service
+  nginx:
+
+    # where to find the Dockerfile
+    build:
+      context: ./requirements/nginx
+
+      # what args to send to the Dockerfile
+      args:
+        DOMAIN_NAME: ${DOMAIN_NAME}
+        NGINX_PORT: ${NGINX_PORT}
+        PHP_FPM_HOST: ${PHP_FPM_HOST}
+        PHP_FPM_PORT: ${PHP_FPM_PORT}
+
+    # how to name the image
+    image: nginx:inception
+
+    # how to name the container
+    container_name: nginx
+
+    # this makes the nginx container accessible from the host (it's the only one)
+    ports:
+      - "${NGINX_PORT}:${NGINX_PORT}"
+
+    # attach wordpress volume (created further down) to /var/www/html of the container
+    # to be able to serve the files directly to the browser
+    volumes:
+      - wordpress:/var/www/html
+
+    # over what network is this container accessible
+    networks:
+      - inception
+
+    # what needs to start before this one does
+    # (it's not guaranteed to finish, in that case nginx restarts)
+    depends_on:
+      - wordpress
+
+    # if the container stops (crashes), it gets restarted unless someone stopped it
+    restart: unless-stopped
+
+volumes:
+
+  # mariadb volume
+  mariadb:
+
+    # store it on the machine, not somewhere remote
+    driver: local
+
+    # store it in the defined folder
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_PATH}/mariadb
+
+  # wordpress volume
+  wordpress:
+
+    # store it on the machine, not somewhere remote
+    driver: local
+
+    # store it in the defined folder
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_PATH}/wordpress
+
+networks:
+
+  # inception network
+  inception:
+
+    # make it isolated private local network
+    driver: bridge
+
+secrets:
+
+  # where the secrets can be found #
+
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  db_password:
+    file: ../secrets/db_password.txt
+  wp_admin_password:
+    file: ../secrets/wp_admin_password.txt
+  wp_user_password:
+    file: ../secrets/wp_user_password.txt
